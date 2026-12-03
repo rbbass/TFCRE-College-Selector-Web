@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Input Files" / "Departments and Attributes.xlsx"
 PLANS = ROOT / "College Plans"
 PAGE = ROOT / "index.html"
-BUILT_IN = ["Natural & Social Sciences", "House Proposal", "Modified Advising Pathways", "Open Public Health Cluster", "Strategic Plan", "The Full Data Model", "The Tensions Model"]
+# Listed in this order under "Current working plan"; the first three are shown in bold (FEATURED in index.html).
+BUILT_IN = ["Natural & Social Sciences", "Comprehensive Data Model", "Revised Advising Pathways", "House Proposal", "Open Public Health Cluster", "Strategic Plan", "Tensions Model"]
 
 
 def cell(c):
