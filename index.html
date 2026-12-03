@@ -440,6 +440,9 @@ const working=()=>({assign:Object.fromEntries(Object.entries(assign).filter(([u,
 // True when the working arrangement no longer matches plan p (renamed colleges or moved departments)
 const differs=p=>{const a=nm6(p.names);return names.some((n,i)=>n!==a[i])||rows.some(r=>(assign[r.unit]??-1)!==(p.assign[r.unit]??-1))};
 // The Plans box compares the ticked plans on four columns at once, each with its own dropdown
+// Bar colors for colleges 1-6: the first three borrow the hues of the current Engineering, Business and
+// Humanities units; 4-6 are fixed hues (blue, amber, magenta) chosen to stand apart from those.
+const bHue=b=>{const pick=re=>{const c=cOrder.find(k=>re.test(k));return c==null?null:hue(c)};return [pick(/engineer/i)??125,pick(/business/i)??263,pick(/humanit/i)??20,205,42,320][b]??0};
 const CMP_DEF=[/sch/i,/total # ft faculty/i,/award/i,/prorated|requested/i];
 function renderPlans(){
  const box=$('pcmps');
@@ -464,7 +467,7 @@ function renderPlans(){
  const m=$('pm'+j).value;
  info=sl.map(k=>{
   const p=get(k);
-  const gs=p.names.map((n,b)=>({n,l:rows.filter(r=>p.assign[r.unit]===b)})).filter(x=>x.l.length);
+  const gs=p.names.map((n,b)=>({n,b,l:rows.filter(r=>p.assign[r.unit]===b)})).filter(x=>x.l.length);
   gs.forEach(x=>x.v=VAL(m,x.l));
   const vs=gs.map(x=>x.v).filter(v=>v!=null);
   const mean=vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:0;
@@ -475,7 +478,7 @@ function renderPlans(){
  const st=`<div class="scroll"><table class="pst" id="pst${j}"><thead><tr>${th.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`+info.map(i=>`<tr><td>${esc(lbl(i.k))}</td><td>${i.gs.length}</td><td>${i.un}</td><td>${fmt(m,i.mn)}</td><td>${fmt(m,i.mx)}</td><td>${i.mn>0?(i.mx/i.mn).toFixed(1)+'\u00d7':'\u2013'}</td><td>${i.cv==null?'\u2013':i.cv.toFixed(0)+'%'}</td>${TOTAFF>0?`<td>${Math.round(i.ak/TOTAFF*100)}%</td>`:''}</tr>`).join('')+'</tbody></table></div><p class="sub" style="font-size:12px;margin:6px 0 0">Smallest/largest/spread describe the chosen metric across each plan\'s colleges. Lower max \u00f7 min and spread mean more evenly balanced colleges.</p>';
  const all=info.flatMap(i=>i.gs.map(x=>x.v)).filter(v=>v!=null);
  const lo=Math.min(0,...all),hi=Math.max(0,...all),rg=(hi-lo)||1;
- const blocks=info.map(i=>`<div><h2>${esc(lbl(i.k))}</h2>`+[...i.gs].sort((a,b)=>(b.v??-1e18)-(a.v??-1e18)).map(x=>{const v=x.v;if(v==null)return `<div class="row"><div class="lab">${esc(x.n)} (${x.l.length})</div><div class="track"></div><div class="val">\u2013</div></div>`;const l=(Math.min(0,v)-lo)/rg*100,w=Math.abs(v)/rg*100;return `<div class="row"><div class="lab" title="${esc(x.n)}">${esc(x.n)} (${x.l.length})</div><div class="track"><div class="fill ${v<0?'n':''}" style="left:${l}%;width:${Math.max(w,.4)}%"></div></div><div class="val ${v<0?'neg':''}">${fmt(m,v)}</div></div>`}).join('')+'</div>');
+ const blocks=info.map(i=>`<div><h2>${esc(lbl(i.k))}</h2>`+[...i.gs].sort((a,b)=>(b.v??-1e18)-(a.v??-1e18)).map(x=>{const v=x.v;if(v==null)return `<div class="row"><div class="lab">${esc(x.n)} (${x.l.length})</div><div class="track"></div><div class="val">\u2013</div></div>`;const l=(Math.min(0,v)-lo)/rg*100,w=Math.abs(v)/rg*100;return `<div class="row"><div class="lab" title="${esc(x.n)}">${esc(x.n)} (${x.l.length})</div><div class="track"><div class="fill" style="left:${l}%;width:${Math.max(w,.4)}%;background:hsl(${bHue(x.b)} 60% 55%)"></div></div><div class="val ${v<0?'neg':''}">${fmt(m,v)}</div></div>`}).join('')+'</div>');
  $('pcmp'+j).innerHTML=st+`<div class="pg" style="margin-top:14px">${blocks.join('')}</div>`;
  });
  const pt=`<details style="margin-top:16px"><summary>Unit placement by plan</summary><div class="scroll" style="max-height:360px;overflow:auto"><table><thead><tr><th>Unit</th>${info.map(i=>`<th>${esc(lbl(i.k))}</th>`).join('')}</tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(r.unit)}</td>`+info.map(i=>{const b=i.p.assign[r.unit];return `<td>${b>=0?esc(i.p.names[b]):'\u2013'}</td>`}).join('')+'</tr>').join('')+'</tbody></table></div></details>';
