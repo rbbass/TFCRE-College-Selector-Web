@@ -1,7 +1,7 @@
 """Rebuild the built-in DATA and PLANS arrays in index.html.
 
 DATA comes from the departments spreadsheet; PLANS holds the BUILT_IN plan files in "College Plans",
-each named after its file ("plan - SCH Balance.csv" becomes "SCH Balance").
+each under the display name BUILT_IN gives it, whatever its Plan column says.
 
 Usage: python tools/update_data.py ["Input Files/Departments and Attributes.xlsx"]
 Requires openpyxl (pip install openpyxl).
@@ -19,8 +19,15 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Input Files" / "Departments and Attributes.xlsx"
 PLANS = ROOT / "College Plans"
 PAGE = ROOT / "index.html"
-# Listed in this order under "Current working plan"; the first three are shown in bold (FEATURED in index.html).
-BUILT_IN = ["Natural & Social Sciences", "Comprehensive Data Model", "Revised Advising Pathways", "House Proposal", "Open Public Health Cluster", "Strategic Plan", "Tensions Model"]
+# Built-in plans as {display name: file name in "College Plans" without "plan - " and ".csv"}, listed in
+# this order under "Current working plan". The Model plans are shown in bold (FEATURED in index.html).
+BUILT_IN = {
+    "Model 1": "Model 1 - 12-4-26",
+    "Model 2": "Model 2 - 12-4-26",
+    "Model 3": "Model 3 - 12-4-26",
+    "Model 4": "Model 4 - 12-4-26",
+    "House Proposal": "House Proposal",
+}
 
 
 def cell(c):
@@ -54,14 +61,14 @@ rows = [[cell(r[i]) for i in keep]
 
 
 
-def plan_csv(name):
-    rows = list(csv.reader(io.StringIO((PLANS / f"plan - {name}.csv").read_text(encoding="utf-8-sig"))))
+def plan_csv(name, stem):
+    rows = list(csv.reader(io.StringIO((PLANS / f"plan - {stem}.csv").read_text(encoding="utf-8-sig"))))
     out = io.StringIO()
     csv.writer(out, lineterminator="\n").writerows([rows[0]] + [[name] + r[1:] for r in rows[1:] if any(r)])
     return out.getvalue()
 
 
-csvs = [plan_csv(n) for n in BUILT_IN]
+csvs = [plan_csv(n, s) for n, s in BUILT_IN.items()]
 tfcre = (ROOT / "Input Files" / "TFCRE-affinities.csv").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
 
 page = PAGE.read_text(encoding="utf-8")
