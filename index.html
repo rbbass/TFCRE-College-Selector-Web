@@ -91,7 +91,7 @@ input[type=text]{font:inherit;color:var(--tx);background:var(--card);border:1px 
   </div>
 </div>
 
-<div class="tabs"><button id="tabC" class="on">Design colleges</button><button id="tabA">Department affinity</button></div>
+<div class="tabs"><button id="tabC" class="on">Design colleges</button><button id="tabQ">Comparison with Current Colleges</button><button id="tabA">Department affinity</button></div>
 
 <div id="pgC">
 <div class="card" id="colleges">
@@ -131,6 +131,16 @@ input[type=text]{font:inherit;color:var(--tx);background:var(--card);border:1px 
 </div>
 
 <div class="card"><h2>All units <span id="cnt" style="color:var(--mut);font-weight:400"></span></h2><div class="scroll" style="max-height:520px;overflow:auto"><table id="tbl"></table></div></div>
+</div>
+
+<div id="pgQ" style="display:none">
+ <div class="card" id="qbox">
+  <h2>Comparison with Current Colleges</h2>
+  <p class="sub" style="font-size:12px;margin:-4px 0 8px">Tick one or more plans to compare them with the university's current colleges (column B of the department data, with the three CLAS groups counted as one college).</p>
+  <div id="qlist" style="margin:8px 0"></div>
+  <div id="qcmps"></div>
+  <div id="qplace"></div>
+ </div>
 </div>
 
 <div id="pgA" style="display:none">
@@ -442,45 +452,47 @@ const differs=p=>{const a=nm6(p.names);return names.some((n,i)=>n!==a[i])||rows.
 // Humanities units; 4-6 are fixed hues (blue, amber, magenta) chosen to stand apart from those.
 const bHue=b=>{const pick=re=>{const c=cOrder.find(k=>re.test(k));return c==null?null:hue(c)};return [pick(/engineer/i)??125,pick(/business/i)??263,pick(/humanit/i)??20,205,42,320][b]??0};
 const CMP_DEF=[/sch/i,/total # ft faculty/i,/award/i,/prorated|requested/i];
-function renderPlans(){
- const box=$('pcmps');
+// Draws the four comparisons (dropdown, balance table, bars) plus the unit placement table into the
+// elements <pre>cmps and <pre>place. items: [{label, p:{assign,names}, hue?:college index -> hue}].
+function renderCmp(pre,items,empty){
+ const box=$(pre+'cmps');
  if(box.dataset.k!==cols.join('|')){
   const opts=pickCols().map(c=>`<option>${esc(c)}</option>`).join('');
-  box.innerHTML=CMP_DEF.map((re,j)=>`<div class="pcmp"><div class="bar" style="margin-bottom:10px"><select id="pm${j}" class="pm" style="font-weight:600;font-size:15px">${opts}</select><h2 style="margin:0;font-size:15px">by college</h2><button class="ghost" data-cp="${j}" style="margin-left:auto">Copy comparison table</button></div><div id="pcmp${j}"></div></div>`).join('');
-  CMP_DEF.forEach((re,j)=>{$('pm'+j).value=pickCols().find(c=>re.test(c))||cols[0]});
+  box.innerHTML=CMP_DEF.map((re,j)=>`<div class="pcmp"><div class="bar" style="margin-bottom:10px"><select id="${pre}m${j}" class="pm" style="font-weight:600;font-size:15px">${opts}</select><h2 style="margin:0;font-size:15px">by college</h2><button class="ghost" data-cp="${pre}st${j}" style="margin-left:auto">Copy comparison table</button></div><div id="${pre}cmp${j}"></div></div>`).join('');
+  CMP_DEF.forEach((re,j)=>{$(pre+'m'+j).value=pickCols().find(c=>re.test(c))||cols[0]});
   box.dataset.k=cols.join('|');
  }
+ if(items.length<2){CMP_DEF.forEach((re,j)=>{$(pre+'cmp'+j).innerHTML=j?'':`<p class="sub">${empty}</p>`});$(pre+'place').innerHTML='';return}
+ const TOTAFF=pairSum(rows);
+ let info;
+ CMP_DEF.forEach((re,j)=>{
+ const m=$(pre+'m'+j).value;
+ info=items.map(it=>{
+  const p=it.p;
+  const gs=p.names.map((n,b)=>({n,b,l:rows.filter(r=>p.assign[r.unit]===b)})).filter(x=>x.l.length);
+  gs.forEach(x=>x.v=VAL(m,x.l));
+  const vs=gs.map(x=>x.v).filter(v=>v!=null);
+  const mean=vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:0;
+  const sd=Math.sqrt(vs.reduce((a,b)=>a+(b-mean)**2,0)/(vs.length||1));
+  return{label:it.label,hue:it.hue||bHue,p,gs,mn:vs.length?Math.min(...vs):null,mx:vs.length?Math.max(...vs):null,cv:mean?sd/Math.abs(mean)*100:null,un:rows.filter(r=>!(p.assign[r.unit]>=0)).length,ak:gs.reduce((a,x)=>a+pairSum(x.l),0)};
+ });
+ const th=['Plan','Colleges','Unassigned units','Smallest','Largest','Max ÷ min','Spread (CV)'].concat(TOTAFF>0?['Affinity kept']:[]);
+ const st=`<div class="scroll"><table class="pst" id="${pre}st${j}"><thead><tr>${th.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`+info.map(i=>`<tr><td>${esc(i.label)}</td><td>${i.gs.length}</td><td>${i.un}</td><td>${fmt(m,i.mn)}</td><td>${fmt(m,i.mx)}</td><td>${i.mn>0?(i.mx/i.mn).toFixed(1)+'×':'–'}</td><td>${i.cv==null?'–':i.cv.toFixed(0)+'%'}</td>${TOTAFF>0?`<td>${Math.round(i.ak/TOTAFF*100)}%</td>`:''}</tr>`).join('')+'</tbody></table></div><p class="sub" style="font-size:12px;margin:6px 0 0">Smallest/largest/spread describe the chosen metric across each plan\'s colleges. Lower max ÷ min and spread mean more evenly balanced colleges.</p>';
+ const all=info.flatMap(i=>i.gs.map(x=>x.v)).filter(v=>v!=null);
+ const lo=Math.min(0,...all),hi=Math.max(0,...all),rg=(hi-lo)||1;
+ const blocks=info.map(i=>`<div><h2>${esc(i.label)}</h2>`+[...i.gs].sort((a,b)=>(b.v??-1e18)-(a.v??-1e18)).map(x=>{const v=x.v;if(v==null)return `<div class="row"><div class="lab">${esc(x.n)} (${x.l.length})</div><div class="track"></div><div class="val">–</div></div>`;const l=(Math.min(0,v)-lo)/rg*100,w=Math.abs(v)/rg*100;return `<div class="row"><div class="lab" title="${esc(x.n)}">${esc(x.n)} (${x.l.length})</div><div class="track"><div class="fill" style="left:${l}%;width:${Math.max(w,.4)}%;background:hsl(${i.hue(x.b)} 60% 55%)"></div></div><div class="val ${v<0?'neg':''}">${fmt(m,v)}</div></div>`}).join('')+'</div>');
+ $(pre+'cmp'+j).innerHTML=st+`<div class="pg" style="margin-top:14px">${blocks.join('')}</div>`;
+ });
+ $(pre+'place').innerHTML=`<details style="margin-top:16px"><summary>Unit placement by plan</summary><div class="scroll" style="max-height:360px;overflow:auto"><table><thead><tr><th>Unit</th>${info.map(i=>`<th>${esc(i.label)}</th>`).join('')}</tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(r.unit)}</td>`+info.map(i=>{const b=i.p.assign[r.unit];return `<td>${b>=0?esc(i.p.names[b]):'–'}</td>`}).join('')+'</tr>').join('')+'</tbody></table></div></details>';
+}
+function renderPlans(){
  $('pstat').textContent='Built-in plans are always available. Plans you save are kept in this browser only; use "Save CSV" to share one with a colleague.';
  const list=allPlans(),byK={};list.forEach(x=>byK[x.k]=x);
  [...cmpSel].forEach(k=>{if(k!=='__cur'&&!byK[k])cmpSel.delete(k)});
  const keys=['__cur',...list.map(x=>x.k)];
  $('plist').innerHTML=keys.map(k=>{const x=byK[k];return `<div class="prow"><label><input type="checkbox" data-p="${esc(k)}" ${cmpSel.has(k)?'checked':''}> ${k==='__cur'?'<b>Current working plan</b>'+(src?` <span class="bc" style="margin:0">from ${esc(src.name)}</span>`:''):(x.b&&FEATURED.has(x.label)?`<b>${esc(lab(x))}</b>`:esc(lab(x)))+(x.b?' <span class="bc" style="margin:0">built-in</span>':'')}</label>${k==='__cur'?` <button class="ghost" data-save="__cur">Save CSV</button>`:` <button class="ghost" data-load="${esc(k)}">Load</button> `+(src&&src.k===k&&differs(x.p)?`<button class="ghost" data-save="${esc(k)}" data-work="1" title="Save this plan with the college names and placements you changed in Design colleges">Save CSV with your changes</button>`:`<button class="ghost" data-save="${esc(k)}">Save CSV</button>`)+(x.b?'':` <button class="ghost" data-del="${esc(k)}">Delete</button>`)}</div>`}).join('');
  const sl=keys.filter(k=>cmpSel.has(k));
- if(sl.length<2){CMP_DEF.forEach((re,j)=>{$('pcmp'+j).innerHTML=j?'':'<p class="sub">Tick two or more plans above to compare them. Save the current arrangement first so you can keep changing it.</p>'});$('pplace').innerHTML='';return}
- const TOTAFF=pairSum(rows);
- const get=k=>k==='__cur'?{assign,names}:byK[k].p;
- const lbl=k=>k==='__cur'?'Current working plan':lab(byK[k]);
- let info;
- CMP_DEF.forEach((re,j)=>{
- const m=$('pm'+j).value;
- info=sl.map(k=>{
-  const p=get(k);
-  const gs=p.names.map((n,b)=>({n,b,l:rows.filter(r=>p.assign[r.unit]===b)})).filter(x=>x.l.length);
-  gs.forEach(x=>x.v=VAL(m,x.l));
-  const vs=gs.map(x=>x.v).filter(v=>v!=null);
-  const mean=vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:0;
-  const sd=Math.sqrt(vs.reduce((a,b)=>a+(b-mean)**2,0)/(vs.length||1));
-  return{k,p,gs,mn:vs.length?Math.min(...vs):null,mx:vs.length?Math.max(...vs):null,cv:mean?sd/Math.abs(mean)*100:null,un:rows.filter(r=>!(p.assign[r.unit]>=0)).length,ak:gs.reduce((a,x)=>a+pairSum(x.l),0)};
- });
- const th=['Plan','Colleges','Unassigned units','Smallest','Largest','Max \u00f7 min','Spread (CV)'].concat(TOTAFF>0?['Affinity kept']:[]);
- const st=`<div class="scroll"><table class="pst" id="pst${j}"><thead><tr>${th.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`+info.map(i=>`<tr><td>${esc(lbl(i.k))}</td><td>${i.gs.length}</td><td>${i.un}</td><td>${fmt(m,i.mn)}</td><td>${fmt(m,i.mx)}</td><td>${i.mn>0?(i.mx/i.mn).toFixed(1)+'\u00d7':'\u2013'}</td><td>${i.cv==null?'\u2013':i.cv.toFixed(0)+'%'}</td>${TOTAFF>0?`<td>${Math.round(i.ak/TOTAFF*100)}%</td>`:''}</tr>`).join('')+'</tbody></table></div><p class="sub" style="font-size:12px;margin:6px 0 0">Smallest/largest/spread describe the chosen metric across each plan\'s colleges. Lower max \u00f7 min and spread mean more evenly balanced colleges.</p>';
- const all=info.flatMap(i=>i.gs.map(x=>x.v)).filter(v=>v!=null);
- const lo=Math.min(0,...all),hi=Math.max(0,...all),rg=(hi-lo)||1;
- const blocks=info.map(i=>`<div><h2>${esc(lbl(i.k))}</h2>`+[...i.gs].sort((a,b)=>(b.v??-1e18)-(a.v??-1e18)).map(x=>{const v=x.v;if(v==null)return `<div class="row"><div class="lab">${esc(x.n)} (${x.l.length})</div><div class="track"></div><div class="val">\u2013</div></div>`;const l=(Math.min(0,v)-lo)/rg*100,w=Math.abs(v)/rg*100;return `<div class="row"><div class="lab" title="${esc(x.n)}">${esc(x.n)} (${x.l.length})</div><div class="track"><div class="fill" style="left:${l}%;width:${Math.max(w,.4)}%;background:hsl(${bHue(x.b)} 60% 55%)"></div></div><div class="val ${v<0?'neg':''}">${fmt(m,v)}</div></div>`}).join('')+'</div>');
- $('pcmp'+j).innerHTML=st+`<div class="pg" style="margin-top:14px">${blocks.join('')}</div>`;
- });
- const pt=`<details style="margin-top:16px"><summary>Unit placement by plan</summary><div class="scroll" style="max-height:360px;overflow:auto"><table><thead><tr><th>Unit</th>${info.map(i=>`<th>${esc(lbl(i.k))}</th>`).join('')}</tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(r.unit)}</td>`+info.map(i=>{const b=i.p.assign[r.unit];return `<td>${b>=0?esc(i.p.names[b]):'\u2013'}</td>`}).join('')+'</tr>').join('')+'</tbody></table></div></details>';
- $('pplace').innerHTML=pt;
+ renderCmp('p',sl.map(k=>({label:k==='__cur'?'Current working plan':lab(byK[k]),p:k==='__cur'?{assign,names}:byK[k].p})),'Tick two or more plans above to compare them. Save the current arrangement first so you can keep changing it.');
 }
 const pl=$('plans');
 pl.addEventListener('click',e=>{
@@ -489,7 +501,7 @@ pl.addEventListener('click',e=>{
  else if('save' in d){const k=d.save,pn=k==='__cur'?(src?src.name:'Working plan'):pName(k),pp=k==='__cur'||d.work?working():getPlan(k);if(!pp)return;saveCSV('plan - '+fileSafe(pn)+'.csv',planCSV(pn,pp))}
  else if('load' in d){const k=d.load;twice(t,()=>{const x=getPlan(k);if(!x)return;assign={...x.assign};names=nm6(x.names);src={k,name:pName(k)};sel=null;save();colleges();say('Loaded "'+pName(k)+'" as the working plan. Rename colleges or move departments, then use "Save CSV with your changes" beside it.')})}
  else if('del' in d){const k=d.del;twice(t,()=>{delete plans[k];cmpSel.delete(k);sp();renderPlans()})}
- else if('cp' in d){const tb=$('pst'+d.cp);if(tb)copy([...tb.rows].map(r=>[...r.cells].map(c=>c.textContent).join('\t')).join('\n'),'Comparison copied. Paste into Excel.');else say('Select two or more plans first')}
+ else if('cp' in d){const tb=$(d.cp);if(tb)copy([...tb.rows].map(r=>[...r.cells].map(c=>c.textContent).join('\t')).join('\n'),'Comparison copied. Paste into Excel.');else say('Select two or more plans first')}
 });
 pl.addEventListener('change',e=>{const t=e.target;if(t.dataset.p!==undefined){t.checked?cmpSel.add(t.dataset.p):cmpSel.delete(t.dataset.p);renderPlans()}else if(t.classList.contains('pm'))renderPlans()});
 let aff={},focal=null,affSel=null,page='C';
@@ -500,8 +512,30 @@ const dirW=(a,b)=>{const v=(aff[a]||{})[b];return v!==undefined?v:defW(a,b)};
 function pairW(a,b){const ea=(aff[a]||{})[b],eb=(aff[b]||{})[a];if(ea===undefined&&eb===undefined)return defW(a,b);return Math.max(ea||0,eb||0)}
 try{aff=JSON.parse(localStorage.getItem('affinity-v1')||'{}')||{}}catch(e){aff={}}
 const saveAff=()=>{try{localStorage.setItem('affinity-v1',JSON.stringify(aff))}catch(e){}};
-function setPage(p){page=p;$('pgC').style.display=p==='C'?'':'none';$('pgA').style.display=p==='A'?'':'none';$('tabC').classList.toggle('on',p==='C');$('tabA').classList.toggle('on',p==='A');if(p==='A')renderAff()}
-$('tabC').onclick=()=>setPage('C');$('tabA').onclick=()=>setPage('A');
+function setPage(p){page=p;for(const k of 'CQA'){$('pg'+k).style.display=p===k?'':'none';$('tab'+k).classList.toggle('on',p===k)}if(p==='A')renderAff();if(p==='Q')renderQ()}
+$('tabC').onclick=()=>setPage('C');$('tabQ').onclick=()=>setPage('Q');$('tabA').onclick=()=>setPage('A');
+// Comparison with Current Colleges tab: the ticked plans side by side with the current colleges from
+// column B, where the three CLAS groups count as one college. Bars for the current colleges use the
+// colors of their units' dots (CLAS takes the Humanities color); plan bars use bHue as in the Plans box.
+let qSel=new Set(['__cur']);
+const curName=c=>!c||c==='(No college listed)'?null:/^CLAS\b/i.test(c)?'CLAS':c;
+function curPlan(){
+ const names=[...new Set(rows.map(r=>curName(r.coll)).filter(Boolean))].sort(),assign={};
+ rows.forEach(r=>{const n=curName(r.coll);if(n)assign[r.unit]=names.indexOf(n)});
+ const hs=names.map(n=>hue(n==='CLAS'?(cOrder.find(k=>/^CLAS\b/i.test(k)&&/humanit/i.test(k))||cOrder.find(k=>/^CLAS\b/i.test(k))):n));
+ return{p:{assign,names},hue:b=>hs[b]};
+}
+function renderQ(){
+ if(!hasCol){$('qlist').innerHTML='<p class="sub">The department data has no current-college column, so there is nothing to compare with.</p>';$('qcmps').innerHTML='';$('qplace').innerHTML='';return}
+ const list=allPlans(),byK={};list.forEach(x=>byK[x.k]=x);
+ [...qSel].forEach(k=>{if(k!=='__cur'&&!byK[k])qSel.delete(k)});
+ const keys=['__cur',...list.map(x=>x.k)];
+ $('qlist').innerHTML=keys.map(k=>{const x=byK[k];return `<div class="prow"><label><input type="checkbox" data-q="${esc(k)}" ${qSel.has(k)?'checked':''}> ${k==='__cur'?'<b>Current working plan</b>'+(src?` <span class="bc" style="margin:0">from ${esc(src.name)}</span>`:''):(x.b&&FEATURED.has(x.label)?`<b>${esc(lab(x))}</b>`:esc(lab(x)))+(x.b?' <span class="bc" style="margin:0">built-in</span>':'')}</label></div>`}).join('');
+ const cp=curPlan();
+ renderCmp('q',[{label:`Current colleges (${cp.p.names.length})`,...cp}].concat(keys.filter(k=>qSel.has(k)).map(k=>({label:k==='__cur'?'Current working plan':lab(byK[k]),p:k==='__cur'?{assign,names}:byK[k].p}))),'Tick one or more plans above to compare them with the current colleges.');
+}
+$('qbox').addEventListener('click',e=>{const d=e.target.dataset||{};if('cp' in d){const tb=$(d.cp);if(tb)copy([...tb.rows].map(r=>[...r.cells].map(c=>c.textContent).join('\t')).join('\n'),'Comparison copied. Paste into Excel.')}});
+$('qbox').addEventListener('change',e=>{const t=e.target;if(t.dataset.q!==undefined){t.checked?qSel.add(t.dataset.q):qSel.delete(t.dataset.q);renderQ()}else if(t.classList.contains('pm'))renderQ()});
 function setAff(u,w){
  (aff[focal]=aff[focal]||{})[u]=w;
  if($('aSym').checked)(aff[u]=aff[u]||{})[focal]=w;
