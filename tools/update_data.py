@@ -16,7 +16,7 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Input Files" / "Departments and Attributes.xlsx"
+SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Input Files" / "Departments and Attributes - AY26 Data.xlsx"
 PLANS = ROOT / "College Plans"
 PAGE = ROOT / "index.html"
 # Built-in plans as {display name: file name in "College Plans" without "plan - " and ".csv"}, listed in

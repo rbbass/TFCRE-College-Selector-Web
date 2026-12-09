@@ -14,9 +14,9 @@ This repository started as a copy of [TFCRE-College-Selector](https://github.com
 
 ## Department data
 
-The department data comes from `Input Files/Departments and Attributes.xlsx` (first sheet, columns A to M) and is built into the page; users cannot upload their own. Column J ("Awards Received, FY26", formerly "Research Expenditures FY26") is not used and is skipped. Columns N to P (NET and the two "Exp. per $1 Revenue" ratios) and the free-text notes in column Q are left out, so they are not in the published page.
+The department data comes from `Input Files/Departments and Attributes - AY26 Data.xlsx` (first sheet, columns A to M) and is built into the page; users cannot upload their own. Column J ("Awards Received, FY26", formerly "Research Expenditures FY26") is not used and is skipped. Columns N to P (NET and the two "Exp. per $1 Revenue" ratios) and the free-text notes in column Q are left out, so they are not in the published page.
 
-To update the data, save the new spreadsheet over `Input Files/Departments and Attributes.xlsx`, put the plan CSVs to build in into `College Plans` and list them in `BUILT_IN` at the top of the script (display name and file name), and run:
+To update the data, save the new spreadsheet over `Input Files/Departments and Attributes - AY26 Data.xlsx` (or change `SRC` in the script), put the plan CSVs to build in into `College Plans` and list them in `BUILT_IN` at the top of the script (display name and file name), and run:
 
 ```
 python tools/update_data.py
@@ -32,9 +32,9 @@ The spreadsheet layout the page expects:
 | B | Current college (optional). Detected when the header contains "college", "school" or "division", or when most values are text. |
 | Remaining columns | Numbers: faculty counts, student credit hours (SCH), headcounts, research and financial figures, and so on. `$`, `,` and `%` are handled; blanks count as missing. |
 
-Two total columns are added: **Total # FT Faculty** (headers containing "Faculty TT" and "NTTF") and **Student Headcount Total** (headers containing "UG Students" and "Grad students"). The Plans comparison dropdown and the "Suggest from affinity" balance dropdown leave out # GAs and # Faculty PT.
+Two total columns are added: **Total # FT Faculty, F26** (headers containing "Faculty TT" and "NTTF") and **Student Headcount Total** (headers containing "UG Students" and "Grad students"). The Plans comparison dropdown and the "Suggest from affinity" balance dropdown leave out # GAs Inst. of Rec., F26 and # Faculty PT, F26.
 
-Text in parentheses in a header is dropped from the display name. Some headers are then renamed for display by the `RENAME` map in `index.html` (the three faculty counts get ", F25"). The two totals are placed right after "# Faculty PT" and "number of Grad students headcount".
+Text in parentheses in a header is dropped from the display name. Some headers are then renamed for display by the `RENAME` map in `index.html` (the three faculty counts and Total SCH get ", F26", and # GAs becomes "# GAs Inst. of Rec., F26", shown as "GAs Inst. of Rec., F26" in the College summary). The two totals are placed right after "# Faculty PT" and "number of Grad students headcount".
 
 ## What it does
 
