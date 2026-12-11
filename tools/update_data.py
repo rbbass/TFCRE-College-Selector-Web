@@ -20,13 +20,9 @@ SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "Input Files" / "Depart
 PLANS = ROOT / "College Plans"
 PAGE = ROOT / "index.html"
 # Built-in plans as {display name: file name in "College Plans" without "plan - " and ".csv"}, listed in
-# this order under "Current working plan". The Model plans are shown in bold (FEATURED in index.html).
+# this order under "Current working plan". Names in FEATURED in index.html are shown in bold.
 BUILT_IN = {
-    "Model 1": "Model 1 - 12-4-26",
-    "Model 2": "Model 2 - 12-4-26",
-    "Model 3": "Model 3 - 12-4-26",
-    "Model 4": "Model 4 - 12-4-26",
-    "House Proposal": "House Proposal",
+    "TFCRE Model": "TFCRE Model",
 }
 
 
